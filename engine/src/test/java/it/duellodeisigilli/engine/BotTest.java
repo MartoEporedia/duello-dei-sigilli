@@ -9,7 +9,7 @@ import static org.junit.Assert.assertTrue;
 
 public final class BotTest {
     @Test
-    public void defendsAgainstAForcedWinOnTheRivalsSecondTurn() {
+    public void deeperDifficultiesDefendAgainstAForcedWinThatEasyMisses() {
         // Move.encode() transcript from a duel that exposed the shallow search.
         int[] transcript = {150, 13, 77, 86, 68, 22, 96, 31, 59, 40, 50, 39, 128, 48,
                 41, 49, 130, 50, 203, 32, 23, 33, 113, 81, 186, 32, 184, 14, 13, 12, 4};
@@ -18,13 +18,16 @@ public final class BotTest {
             position = Duel.play(position, Duel.Move.decode(encoded));
         }
 
-        Duel.Move previousDefense = new Duel.Move(Duel.Kind.STEP, 3, 2);
-        assertTrue(opponentCanForceWinWithinTwoTurns(Duel.play(position, previousDefense)));
+        Duel.Move easy = Bot.choose(position, Bot.Difficulty.EASY);
+        assertNotNull(easy);
+        assertTrue(opponentCanForceWinWithinTwoTurns(Duel.play(position, easy)));
 
-        Duel.Move defense = Bot.choose(position);
-        assertNotNull(defense);
-        assertEquals(Duel.Error.NONE, Duel.check(position, defense));
-        assertFalse(opponentCanForceWinWithinTwoTurns(Duel.play(position, defense)));
+        for (Bot.Difficulty difficulty : new Bot.Difficulty[]{Bot.Difficulty.MEDIUM, Bot.Difficulty.HARD}) {
+            Duel.Move defense = Bot.choose(position, difficulty);
+            assertNotNull(defense);
+            assertEquals(Duel.Error.NONE, Duel.check(position, defense));
+            assertFalse(opponentCanForceWinWithinTwoTurns(Duel.play(position, defense)));
+        }
     }
 
     private static boolean opponentCanForceWinWithinTwoTurns(Duel.State position) {
