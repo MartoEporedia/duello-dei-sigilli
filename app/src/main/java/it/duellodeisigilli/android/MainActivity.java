@@ -2,6 +2,7 @@ package it.duellodeisigilli.android;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
@@ -277,6 +278,7 @@ public final class MainActivity extends Activity {
             add(button("Contro il bot", true, this::showDifficulties), 52, 24);
         }
         add(button("Due giocatori sullo stesso schermo", false, () -> showTournament(null)), 50, 9);
+        add(button("Altri giochi", true, () -> startActivity(new Intent(this, ArchiveActivity.class))), 50, 9);
         add(button(getString(R.string.customize_names), false, this::showNameEditor), 48, 9);
         add(button("Regole del duello", false, this::showRules), 48, 9);
     }

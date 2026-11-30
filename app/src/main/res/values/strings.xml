@@ -48,4 +48,9 @@
     <string name="hint_confirm_wall">Conferma il muro o tocca un altro incrocio.</string>
     <string name="hint_preview_wall">Tocca un incrocio per vedere l’anteprima del muro.</string>
     <string name="hint_move">Tocca una casella illuminata o scegli un muro.</string>
+    <string name="archive_player_score">%1$s\n%2$s</string>
+    <string name="archive_escort_result">%1$s, %2$s · %3$s, %4$s</string>
+    <string name="archive_match_end">Partita conclusa.</string>
+    <string name="archive_back">Torna alle regole</string>
+    <string name="archive_place">Posa un apprendista</string>
 </resources>

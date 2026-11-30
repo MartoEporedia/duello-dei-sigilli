@@ -13,6 +13,16 @@ Le quattro prove raccontano la rivalità tra due scuole di magia. In singolo ci 
 - **Duello delle Porte**. Aziona le leve per aprire o chiudere i passaggi verso la riga opposta.
 - **Assedio alla Torre**. Raggiungi la torre entro dodici turni da attaccante, poi inverti i ruoli. Vince chi impiega meno turni.
 
+## Altri giochi
+
+Il menu **Altri giochi** raccoglie cinque giochi autonomi ambientati dopo la tregua delle Due Scuole. Ognuno ha regole proprie, una partita salvata separatamente e due modalità di gioco, contro il bot o in coppia sullo stesso telefono.
+
+- **Custodi del Cerchio**, ispirato all’Alquerque. Cattura saltando e presidia due sigilli.
+- **Le Fucine Gemelle**, ispirato al Mulino. Allinea tre apprendisti per controllare le fucine.
+- **La Via dell’Esule**, ispirato all’Hnefatafl. Scorta il messaggero attraverso i varchi e inverti i ruoli.
+- **Il Giardino delle Braci**, ispirato al Mancala. Distribuisci le braci e raggiungi le soglie dei bracieri.
+- **Le Ombre del Chiostro**, ispirato al Fanorona. Cattura avanzando o arretrando e presidia due lanterne.
+
 ## Compilazione Android
 
 Apri questa cartella in Android Studio con JDK 17 o 21, Android SDK 35 e Build Tools 35.0.0. Puoi eseguire la configurazione `app` su un emulatore o un dispositivo con Android 6.0 o successivo. Per compilare da terminale su Linux o macOS:
