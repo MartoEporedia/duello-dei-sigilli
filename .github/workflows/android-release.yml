@@ -32,8 +32,9 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: gradle
-      - name: Install Android SDK packages
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
       - name: Test, lint and build the debug APK
         run: ./gradlew --no-daemon :engine:test :app:lintDebug :app:assembleDebug
       - name: Read and verify the APK version
@@ -53,6 +54,7 @@ jobs:
           name: android-apk
           path: dist/*.apk
           if-no-files-found: error
+          overwrite: true
 
   release:
     needs: build
