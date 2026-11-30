@@ -120,19 +120,21 @@ public final class MainActivity extends Activity {
             for (int i = 0; i < playedMoves.length; i++) {
                 playedMoves[i] = Duel.Move.decode(moves.charAt(i) - 'A');
             }
-            state = Duel.restore(playedMoves);
+            state = preferences.getBoolean("fullRowGoal", false)
+                    ? Duel.restore(playedMoves) : Duel.restoreFixedSeals(playedMoves);
             lastMove = playedMoves.length == 0 ? null : playedMoves[playedMoves.length - 1];
             transcript.append(moves);
         } catch (IllegalArgumentException invalidSave) {
             state = Duel.start();
             lastMove = null;
             hasMatch = false;
-            preferences.edit().remove("hasMatch").remove("bot").remove("moves").apply();
+            preferences.edit().remove("hasMatch").remove("bot").remove("moves").remove("fullRowGoal").apply();
         }
     }
 
     private void saveMatch() {
         preferences.edit().putBoolean("hasMatch", hasMatch).putBoolean("bot", againstBot)
+                .putBoolean("fullRowGoal", !state.hasFixedSeals())
                 .putString("moves", transcript.toString()).apply();
     }
 
@@ -340,15 +342,22 @@ public final class MainActivity extends Activity {
     }
 
     private void showRules() {
+        boolean fixedSeals = showingMatch && state.hasFixedSeals();
+        String victoryRule = fixedSeals
+                ? "Vince chi raggiunge uno dei due sigilli del proprio colore sul lato opposto."
+                : "Vince chi raggiunge una qualsiasi casella della riga sul lato opposto.";
+        String captureRule = fixedSeals ? " Se presidia un tuo sigillo adiacente, puoi raggiungerlo comunque." : "";
+        String wallRule = fixedSeals ? "una via verso ciascun sigillo ancora raggiungibile."
+                : "almeno una via verso la propria riga di arrivo.";
         new AlertDialog.Builder(this)
                 .setTitle("Regole del duello")
-                .setMessage("Vince chi raggiunge uno dei due sigilli del proprio colore sul lato opposto.\n\n"
+                .setMessage(victoryRule + "\n\n"
                         + "A ogni turno puoi avanzare di una casella in orizzontale o in verticale. "
                         + "Se l’avversario è adiacente, puoi saltarlo. Se un muro o il bordo blocca il salto, "
-                        + "puoi aggirarlo di lato. Se presidia un tuo sigillo adiacente, puoi raggiungerlo comunque.\n\n"
+                        + "puoi aggirarlo di lato." + captureRule + "\n\n"
                         + "Ogni mago ha otto muri. Scegli un orientamento, tocca un incrocio e conferma. "
                         + "Un muro copre due passaggi, non può incrociare o sovrapporsi a un altro muro "
-                        + "e deve lasciare a entrambi i maghi una via verso ciascuno dei propri sigilli.")
+                        + "e deve lasciare a entrambi i maghi " + wallRule)
                 .setPositiveButton("Chiudi", null)
                 .show();
     }
@@ -469,7 +478,7 @@ public final class MainActivity extends Activity {
         if (message != null) {
             hint.setText(message);
         } else if (finished) {
-            hint.setText(R.string.hint_win);
+            hint.setText(state.hasFixedSeals() ? R.string.hint_seal_win : R.string.hint_win);
         } else if (!interactive) {
             hint.setText(R.string.hint_bot);
         } else if (preview != null) {
@@ -483,7 +492,9 @@ public final class MainActivity extends Activity {
 
     private String errorMessage(Duel.Error error) {
         switch (error) {
-            case NO_PATH: return "Quel muro renderebbe irraggiungibile un sigillo.";
+            case NO_PATH: return state.hasFixedSeals()
+                    ? "Quel muro renderebbe irraggiungibile un sigillo."
+                    : "Quel muro chiuderebbe l’ultima via verso la riga di arrivo.";
             case OVERLAP: return "Qui il muro ne incrocerebbe o coprirebbe un altro.";
             case NO_WALLS: return "Hai esaurito i muri.";
             case OUT_OF_BOUNDS: return "Scegli una posizione all’interno dell’arena.";

@@ -11,10 +11,11 @@ public final class Duel {
     public static final int STARTING_WALLS = 8;
     public static final int NO_WINNER = -1;
     static final int UNREACHABLE = SIZE * SIZE;
-    private static final int ANY_SEAL = 0;
-    private static final int LEFT_SEAL = 1;
-    private static final int RIGHT_SEAL = 2;
-    private static final int BOTH_SEALS = LEFT_SEAL | RIGHT_SEAL;
+    private static final int ANY_GOAL = 0;
+    private static final int LEFT_SEAL = 1 << FIRST_SEAL;
+    private static final int RIGHT_SEAL = 1 << SECOND_SEAL;
+    private static final int FIXED_SEALS = LEFT_SEAL | RIGHT_SEAL;
+    private static final int FULL_ROW = (1 << SIZE) - 1;
     private static final int ANCHORS = SIZE - 1;
     private static final int[][] DIRECTIONS = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
     private static final ThreadLocal<RouteBuffer> ROUTE_BUFFER = new ThreadLocal<RouteBuffer>() {
@@ -69,19 +70,21 @@ public final class Duel {
         public final int winner;
         private final int[] positions;
         private final int[] reserves;
-        private final int[] protectedSeals;
+        private final int goalColumns;
+        private final int[] requiredGoals;
         private final long horizontal;
         private final long vertical;
         private final long amberHorizontal;
         private final long amberVertical;
 
-        private State(int turn, int winner, int[] positions, int[] reserves, int[] protectedSeals,
+        private State(int turn, int winner, int[] positions, int[] reserves, int goalColumns, int[] requiredGoals,
                       long horizontal, long vertical, long amberHorizontal, long amberVertical) {
             this.turn = turn;
             this.winner = winner;
             this.positions = positions;
             this.reserves = reserves;
-            this.protectedSeals = protectedSeals;
+            this.goalColumns = goalColumns;
+            this.requiredGoals = requiredGoals;
             this.horizontal = horizontal;
             this.vertical = vertical;
             this.amberHorizontal = amberHorizontal;
@@ -98,6 +101,14 @@ public final class Duel {
 
         public int walls(int player) {
             return reserves[player];
+        }
+
+        public boolean hasFixedSeals() {
+            return goalColumns == FIXED_SEALS;
+        }
+
+        public boolean isGoal(int x, int y, int player) {
+            return x >= 0 && x < SIZE && y == goalRow(player) && (goalColumns & (1 << x)) != 0;
         }
 
         public int wallOwner(Kind kind, int x, int y) {
@@ -118,13 +129,21 @@ public final class Duel {
     private Duel() {}
 
     public static State start() {
-        return new State(0, NO_WINNER, new int[]{index(4, 8), index(4, 0)},
-                new int[]{STARTING_WALLS, STARTING_WALLS}, new int[]{BOTH_SEALS, BOTH_SEALS},
-                0, 0, 0, 0);
+        return start(FULL_ROW);
     }
 
+    private static State start(int goalColumns) {
+        return new State(0, NO_WINNER, new int[]{index(4, 8), index(4, 0)},
+                new int[]{STARTING_WALLS, STARTING_WALLS}, goalColumns, new int[2], 0, 0, 0, 0);
+    }
+
+    // Retained for callers that need the original sigil locations.
     public static boolean isSeal(int x, int y, int player) {
-        return y == (player == 0 ? 0 : SIZE - 1) && (x == FIRST_SEAL || x == SECOND_SEAL);
+        return y == goalRow(player) && (x == FIRST_SEAL || x == SECOND_SEAL);
+    }
+
+    static int goalRow(int player) {
+        return player == 0 ? 0 : SIZE - 1;
     }
 
     public static List<Move> steps(State state) {
@@ -145,7 +164,8 @@ public final class Duel {
             if (!open(state.horizontal, state.vertical, x, y, nextX, nextY)) {
                 continue;
             }
-            if (nextX != rivalX || nextY != rivalY || isSeal(nextX, nextY, player)) {
+            if (nextX != rivalX || nextY != rivalY
+                    || (state.hasFixedSeals() && state.isGoal(nextX, nextY, player))) {
                 choices.add(new Move(Kind.STEP, nextX, nextY));
             } else if (open(state.horizontal, state.vertical, rivalX, rivalY, rivalX + dx, rivalY + dy)) {
                 choices.add(new Move(Kind.STEP, rivalX + dx, rivalY + dy));
@@ -197,8 +217,9 @@ public final class Duel {
         long horizontal = across ? state.horizontal | anchor : state.horizontal;
         long vertical = across ? state.vertical : state.vertical | anchor;
         for (int player = 0; player < state.positions.length; player++) {
-            int requiredSeals = restoring ? ANY_SEAL : state.protectedSeals[player];
-            if (distance(horizontal, vertical, state.positions[player], player, requiredSeals) == UNREACHABLE) {
+            int requiredGoals = restoring ? ANY_GOAL : state.requiredGoals[player];
+            if (distance(horizontal, vertical, state.positions[player], player, state.goalColumns,
+                    requiredGoals) == UNREACHABLE) {
                 return Error.NO_PATH;
             }
         }
@@ -233,9 +254,17 @@ public final class Duel {
         return applyLegal(state, move);
     }
 
-    /** Replays saved moves, including walls allowed by earlier versions. */
     public static State restore(Move... playedMoves) {
         State state = start();
+        for (Move move : playedMoves) {
+            state = play(state, move);
+        }
+        return state;
+    }
+
+    /** Replays a saved match from the versions that used two fixed sigils. */
+    public static State restoreFixedSeals(Move... playedMoves) {
+        State state = start(FIXED_SEALS);
         for (Move move : playedMoves) {
             Error error = check(state, move, true);
             if (error != Error.NONE) {
@@ -248,15 +277,15 @@ public final class Duel {
         int[] protectedSeals = new int[state.positions.length];
         for (int player = 0; player < protectedSeals.length; player++) {
             int origin = state.positions[player];
-            if (distance(state.horizontal, state.vertical, origin, player, LEFT_SEAL) != UNREACHABLE) {
+            if (distance(state.horizontal, state.vertical, origin, player, FIXED_SEALS, LEFT_SEAL) != UNREACHABLE) {
                 protectedSeals[player] |= LEFT_SEAL;
             }
-            if (distance(state.horizontal, state.vertical, origin, player, RIGHT_SEAL) != UNREACHABLE) {
+            if (distance(state.horizontal, state.vertical, origin, player, FIXED_SEALS, RIGHT_SEAL) != UNREACHABLE) {
                 protectedSeals[player] |= RIGHT_SEAL;
             }
         }
-        return new State(state.turn, state.winner, state.positions, state.reserves, protectedSeals,
-                state.horizontal, state.vertical, state.amberHorizontal, state.amberVertical);
+        return new State(state.turn, state.winner, state.positions, state.reserves, FIXED_SEALS,
+                protectedSeals, state.horizontal, state.vertical, state.amberHorizontal, state.amberVertical);
     }
 
     static State applyLegal(State state, Move move) {
@@ -269,30 +298,32 @@ public final class Duel {
                 positions[1 - player] = positions[player];
             }
             positions[player] = destination;
-            int winner = isSeal(move.x, move.y, player) ? player : NO_WINNER;
-            return new State(1 - player, winner, positions, state.reserves, state.protectedSeals,
-                    state.horizontal, state.vertical, state.amberHorizontal, state.amberVertical);
+            int winner = state.isGoal(move.x, move.y, player) ? player : NO_WINNER;
+            return new State(1 - player, winner, positions, state.reserves, state.goalColumns,
+                    state.requiredGoals, state.horizontal, state.vertical, state.amberHorizontal, state.amberVertical);
         }
         int[] reserves = state.reserves.clone();
         reserves[player]--;
         long anchor = bit(move.x, move.y);
         long across = move.kind == Kind.HORIZONTAL ? anchor : 0;
         long down = move.kind == Kind.VERTICAL ? anchor : 0;
-        return new State(1 - player, NO_WINNER, state.positions, reserves, state.protectedSeals,
-                state.horizontal | across, state.vertical | down,
+        return new State(1 - player, NO_WINNER, state.positions, reserves, state.goalColumns,
+                state.requiredGoals, state.horizontal | across, state.vertical | down,
                 state.amberHorizontal | (player == 0 ? across : 0),
                 state.amberVertical | (player == 0 ? down : 0));
     }
 
     public static int distance(State state, int player) {
-        return distance(state.horizontal, state.vertical, state.positions[player], player, ANY_SEAL);
+        return distance(state.horizontal, state.vertical, state.positions[player], player,
+                state.goalColumns, ANY_GOAL);
     }
 
     static int distanceFrom(State state, int player, int x, int y) {
-        return distance(state.horizontal, state.vertical, index(x, y), player, ANY_SEAL);
+        return distance(state.horizontal, state.vertical, index(x, y), player, state.goalColumns, ANY_GOAL);
     }
 
-    private static int distance(long horizontal, long vertical, int start, int player, int requiredSeals) {
+    private static int distance(long horizontal, long vertical, int start, int player, int goalColumns,
+                                int requiredGoals) {
         RouteBuffer buffer = ROUTE_BUFFER.get();
         int[] queue = buffer.queue;
         int[] distances = buffer.distances;
@@ -301,15 +332,15 @@ public final class Duel {
         int tail = 1;
         queue[0] = start;
         distances[start] = 0;
-        int goalRow = player == 0 ? 0 : SIZE - 1;
-        int remainingSeals = requiredSeals;
+        int targetRow = goalRow(player);
+        int remainingGoals = requiredGoals;
         while (head < tail) {
             int cell = queue[head++];
             int x = cell % SIZE;
             int y = cell / SIZE;
-            if (y == goalRow && (x == FIRST_SEAL || x == SECOND_SEAL)) {
-                remainingSeals &= ~(x == FIRST_SEAL ? LEFT_SEAL : RIGHT_SEAL);
-                if (remainingSeals == 0) {
+            if (y == targetRow && (goalColumns & (1 << x)) != 0) {
+                remainingGoals &= ~(1 << x);
+                if (remainingGoals == 0) {
                     return distances[cell];
                 }
             }

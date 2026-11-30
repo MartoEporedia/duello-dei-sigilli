@@ -14,7 +14,7 @@ public final class WallPathsTest {
     public void cannotIsolateEitherSealOnEitherSideOfTheArena() {
         for (int row : new int[]{0, Duel.SIZE - 2}) {
             for (int seal : new int[]{Duel.FIRST_SEAL, Duel.SECOND_SEAL}) {
-                Duel.State position = Duel.start();
+                Duel.State position = Duel.restoreFixedSeals();
                 position = Duel.play(position, new Duel.Move(HORIZONTAL, seal, row));
                 position = Duel.play(position, new Duel.Move(VERTICAL, seal - 1, row));
 
@@ -35,8 +35,22 @@ public final class WallPathsTest {
     }
 
     @Test
+    public void canBlockTheOldSealColumnsWhenACornerRemainsReachable() {
+        for (int row : new int[]{0, Duel.SIZE - 2}) {
+            Duel.State position = Duel.play(Duel.start(), new Duel.Move(STEP, 4, 7));
+            position = Duel.play(position, new Duel.Move(STEP, 4, 1));
+            for (int x = 0; x < Duel.SIZE - 1; x += 2) {
+                position = Duel.play(position, new Duel.Move(HORIZONTAL, x, row));
+            }
+            Duel.Move separateCorner = new Duel.Move(VERTICAL, 7, row);
+            assertEquals(Duel.Error.NONE, Duel.check(position, separateCorner));
+            Duel.play(position, separateCorner);
+        }
+    }
+
+    @Test
     public void restoresOldWallsAndProtectsEveryRemainingRoute() {
-        Duel.State position = Duel.restore(new Duel.Move(HORIZONTAL, 2, 0), new Duel.Move(VERTICAL, 1, 0),
+        Duel.State position = Duel.restoreFixedSeals(new Duel.Move(HORIZONTAL, 2, 0), new Duel.Move(VERTICAL, 1, 0),
                 new Duel.Move(VERTICAL, 3, 0));
 
         assertEquals(0, position.wallOwner(VERTICAL, 3, 0));

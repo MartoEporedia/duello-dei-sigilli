@@ -13,7 +13,7 @@ public final class BotTest {
         // Move.encode() transcript from a duel that exposed the shallow search.
         int[] transcript = {150, 13, 77, 86, 68, 22, 96, 31, 59, 40, 50, 39, 128, 48,
                 41, 49, 130, 50, 203, 32, 23, 33, 113, 81, 186, 32, 184, 14, 13, 12, 4};
-        Duel.State position = Duel.start();
+        Duel.State position = Duel.restoreFixedSeals();
         for (int encoded : transcript) {
             position = Duel.play(position, Duel.Move.decode(encoded));
         }
@@ -51,7 +51,7 @@ public final class BotTest {
 
     private static boolean canTakeSeal(Duel.State position) {
         for (Duel.Move step : Duel.steps(position)) {
-            if (Duel.isSeal(step.x, step.y, position.turn)) {
+            if (position.isGoal(step.x, step.y, position.turn)) {
                 return true;
             }
         }

@@ -1,6 +1,6 @@
 # Duello dei Sigilli
 
-Prototipo Android nativo di un duello tattico per due maghi. Ambra e Giada si sfidano su una plancia 9×9. Vince chi raggiunge uno dei due sigilli del proprio colore sul lato opposto. A ogni turno puoi avanzare oppure evocare un muro di rune, purché entrambi i maghi abbiano ancora una via verso ciascuno dei propri sigilli.
+Prototipo Android nativo di un duello tattico per due maghi. Ambra e Giada si sfidano su una plancia 9×9. Nella modalità classica vince chi raggiunge una qualsiasi casella della riga sul lato opposto. A ogni turno puoi avanzare oppure evocare un muro di rune, purché entrambi i maghi abbiano ancora almeno una via verso la propria riga di arrivo.
 
 L’app include una modalità contro il bot e una per due persone sullo stesso telefono. Funziona offline e salva una partita in corso. Puoi scegliere i nomi dal menu **Personalizza nomi**. Nel menu **Regole** trovi i dettagli su salti, aggiramenti e piazzamento dei muri.
 
