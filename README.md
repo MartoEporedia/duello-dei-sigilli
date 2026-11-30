@@ -14,6 +14,12 @@ Apri questa cartella in Android Studio con JDK 17 o 21, Android SDK 35 e Build T
 
 Su Windows usa `gradlew.bat`. Gradle salva l’APK in `app/build/outputs/apk/debug/app-debug.apk`.
 
+## Release automatiche
+
+Al merge di una pull request su `main`, GitHub Actions esegue i test del motore e il lint Android, poi compila e pubblica l’APK del commit unito. Il tag include la versione dell’app e il numero della build, ad esempio `v0.2.2-build.1`. Gli APK sono disponibili nelle [release di GitHub](https://github.com/MartoEporedia/duello-dei-sigilli/releases).
+
+L’APK usa la firma di debug del runner. Se Android rileva una firma diversa da quella della copia installata, può essere necessaria una nuova installazione.
+
 ## Base per il porting iOS
 
 `engine` contiene lo stato della partita, la verifica delle mosse e il bot in Java senza dipendenze Android. `app` contiene l’interfaccia nativa e il salvataggio locale. Per un porting a Swift, il modulo `engine` è il riferimento per replicare regole, selezione delle mosse del bot e comportamento del salvataggio senza dipendere dalle viste Android.
