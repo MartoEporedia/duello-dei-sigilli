@@ -6,7 +6,7 @@ L’app include una modalità contro il bot e una per due persone sullo stesso t
 
 ## Torneo delle Due Scuole
 
-Le quattro prove raccontano la rivalità tra due scuole di magia. Sono giocabili in qualsiasi ordine, contro il bot o sullo stesso telefono. Alla fine di ogni incontro puoi passare alla prova successiva.
+Le quattro prove raccontano la rivalità tra due scuole di magia. In singolo ci sono tre percorsi indipendenti, **Facile**, **Medio** e **Difficile**. Si parte dalla Classica e si sblocca la prova successiva dello stesso percorso vincendo. I progressi si salvano sul dispositivo. In due sullo stesso telefono sono disponibili tutte le prove da subito.
 
 - **Classica**. Attraversa l’arena e raggiungi la riga opposta.
 - **Caccia alle Rune**. Raccogli tre delle cinque rune sparse nell’archivio.

@@ -1,4 +1,19 @@
 <resources>
+    <string name="choose_difficulty">Scegli la difficoltà</string>
+    <string name="difficulty_easy">Facile</string>
+    <string name="difficulty_medium">Medio</string>
+    <string name="difficulty_hard">Difficile</string>
+    <string name="difficulty_progress">%1$s · Prove superate %2$d/%3$d</string>
+    <string name="campaign_rule">In ogni difficoltà parti dalla Classica. Vinci per sbloccare la prova successiva.</string>
+    <string name="back_to_difficulties">‹ Difficoltà</string>
+    <string name="play_chapter">Gioca · %1$s</string>
+    <string name="replay_chapter">Rigioca · %1$s</string>
+    <string name="locked_chapter">Bloccata · Vinci la prova %1$s</string>
+    <string name="bot_difficulty">Bot · %1$s</string>
+    <string name="retry_trial">Riprova la prova</string>
+    <string name="campaign_loss">La scuola rivale vince questa prova. Puoi riprovarla.</string>
+    <string name="campaign_draw">Le due scuole restano in parità. Riprova per superare la prova.</string>
+    <string name="campaign_complete">Percorso %1$s completato.</string>
     <string name="app_name">Duello dei Sigilli</string>
     <string name="winner">%1$s vince il duello</string>
     <string name="current_turn">Turno di %1$s</string>

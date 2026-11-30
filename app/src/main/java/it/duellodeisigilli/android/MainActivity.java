@@ -48,7 +48,9 @@ public final class MainActivity extends Activity {
     private boolean hasMatch;
     private boolean againstBot;
     private boolean showingMatch;
-    private boolean showingTournament;
+    private MenuScreen menuScreen = MenuScreen.HOME;
+    private Bot.Difficulty browsingDifficulty;
+    private Bot.Difficulty matchDifficulty;
     private Future<?> botSearch;
     private int searchGeneration;
 
@@ -58,10 +60,13 @@ public final class MainActivity extends Activity {
     private TextView confirm;
     private TextView leverButton;
     private TextView nextTrial;
+    private TextView retryTrial;
     private TextView siegeStatus;
     private final TextView[] wallCount = new TextView[2];
     private final LinearLayout[] playerCards = new LinearLayout[2];
     private final TextView[] controls = new TextView[3];
+
+    private enum MenuScreen { HOME, DIFFICULTIES, TRIALS }
 
     @Override
     public void onCreate(Bundle saved) {
@@ -81,10 +86,8 @@ public final class MainActivity extends Activity {
                 }
                 refresh(null);
             }
-        } else if (saved != null && saved.getBoolean("tournament")) {
-            showTournament();
         } else {
-            showHome();
+            restoreMenu(saved);
         }
     }
 
@@ -92,7 +95,8 @@ public final class MainActivity extends Activity {
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putBoolean("match", showingMatch);
-        out.putBoolean("tournament", showingTournament);
+        out.putString("menuScreen", menuScreen.name());
+        if (browsingDifficulty != null) out.putString("browsingDifficulty", browsingDifficulty.name());
         out.putInt("mode", mode.ordinal());
         if (preview != null) {
             out.putInt("preview", preview.encode());
@@ -108,10 +112,24 @@ public final class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (showingMatch || showingTournament) {
+        if (!showingMatch && menuScreen == MenuScreen.TRIALS && browsingDifficulty != null) {
+            showDifficulties();
+        } else if (showingMatch || menuScreen != MenuScreen.HOME) {
             showHome();
         } else {
             super.onBackPressed();
+        }
+    }
+
+    private void restoreMenu(Bundle saved) {
+        String screen = saved == null ? null : saved.getString("menuScreen");
+        if (MenuScreen.DIFFICULTIES.name().equals(screen)) {
+            showDifficulties();
+        } else if (MenuScreen.TRIALS.name().equals(screen)) {
+            String difficulty = saved.getString("browsingDifficulty");
+            showTournament(difficulty == null ? null : Bot.Difficulty.valueOf(difficulty));
+        } else {
+            showHome();
         }
     }
 
@@ -131,6 +149,8 @@ public final class MainActivity extends Activity {
                     ? Duel.Mode.CLASSIC : Duel.Mode.FIXED_SEALS).name();
             Duel.Mode savedMode = Duel.Mode.valueOf(preferences.getString("duelMode", fallback));
             state = Duel.restore(savedMode, playedMoves);
+            String difficulty = preferences.getString("matchDifficulty", null);
+            matchDifficulty = againstBot && difficulty != null ? Bot.Difficulty.valueOf(difficulty) : null;
             boolean newSiegeRound = savedMode == Duel.Mode.SIEGE && state.siegeTurns() == 0;
             lastMove = playedMoves.length == 0 || newSiegeRound ? null : playedMoves[playedMoves.length - 1];
             transcript.append(moves);
@@ -138,39 +158,62 @@ public final class MainActivity extends Activity {
             state = Duel.start();
             lastMove = null;
             hasMatch = false;
+            matchDifficulty = null;
             preferences.edit().remove("hasMatch").remove("bot").remove("moves")
-                    .remove("fullRowGoal").remove("duelMode").apply();
+                    .remove("fullRowGoal").remove("duelMode").remove("matchDifficulty").apply();
         }
     }
 
     private void saveMatch() {
-        preferences.edit().putBoolean("hasMatch", hasMatch).putBoolean("bot", againstBot)
-                .putString("duelMode", state.mode().name())
-                .putString("moves", transcript.toString()).apply();
+        SharedPreferences.Editor update = preferences.edit()
+                .putBoolean("hasMatch", hasMatch).putBoolean("bot", againstBot)
+                .putString("duelMode", state.mode().name()).putString("moves", transcript.toString());
+        if (matchDifficulty == null) {
+            update.remove("matchDifficulty");
+        } else {
+            update.putString("matchDifficulty", matchDifficulty.name());
+            int cleared = trialsCleared(matchDifficulty);
+            int chapter = Tournament.forMode(state.mode()).ordinal();
+            if (state.winner == 0 && chapter == cleared) {
+                update.putInt(progressKey(matchDifficulty), cleared + 1);
+            }
+        }
+        update.apply();
     }
 
-    private void startMatch(boolean bot) {
-        startMatch(Duel.Mode.CLASSIC, bot);
+    private static String progressKey(Bot.Difficulty difficulty) {
+        return "trialsCleared." + difficulty.name();
     }
 
-    private void startMatch(Duel.Mode trial, boolean bot) {
+    private int trialsCleared(Bot.Difficulty difficulty) {
+        int cleared = preferences.getInt(progressKey(difficulty), 0);
+        return Math.max(0, Math.min(cleared, Tournament.values().length));
+    }
+
+    private boolean canStart(Tournament trial, Bot.Difficulty difficulty) {
+        return difficulty == null || trial.ordinal() <= trialsCleared(difficulty);
+    }
+
+    private void startMatch(Tournament trial, Bot.Difficulty difficulty) {
+        if (!canStart(trial, difficulty)) return;
         if (hasMatch && transcript.length() > 0 && state.winner == Duel.NO_WINNER) {
             new AlertDialog.Builder(this)
                     .setTitle("Iniziare un nuovo duello?")
                     .setMessage("La partita in corso verrà sostituita.")
                     .setNegativeButton("Annulla", null)
-                    .setPositiveButton("Nuovo duello", (dialog, button) -> resetMatch(trial, bot))
+                    .setPositiveButton("Nuovo duello", (dialog, button) -> resetMatch(trial, difficulty))
                     .show();
         } else {
-            resetMatch(trial, bot);
+            resetMatch(trial, difficulty);
         }
     }
 
-    private void resetMatch(Duel.Mode trial, boolean bot) {
+    private void resetMatch(Tournament trial, Bot.Difficulty difficulty) {
         cancelBot();
         hasMatch = true;
-        againstBot = bot;
-        state = Duel.start(trial);
+        againstBot = difficulty != null;
+        matchDifficulty = difficulty;
+        state = Duel.start(trial.mode);
         lastMove = null;
         transcript.setLength(0);
         saveMatch();
@@ -213,7 +256,8 @@ public final class MainActivity extends Activity {
 
     private void showHome() {
         showingMatch = false;
-        showingTournament = false;
+        menuScreen = MenuScreen.HOME;
+        browsingDifficulty = null;
         cancelBot();
         screen();
         add(label("Torneo delle due scuole", 13, Palette.AMBER, true), WRAP, 18);
@@ -228,12 +272,11 @@ public final class MainActivity extends Activity {
         add(premise, WRAP, 10);
         if (hasMatch && state.winner == Duel.NO_WINNER) {
             add(button("Riprendi il duello", true, this::showMatch), 52, 24);
-            add(button("Contro il bot", false, () -> startMatch(true)), 50, 9);
+            add(button("Contro il bot", false, this::showDifficulties), 50, 9);
         } else {
-            add(button("Contro il bot", true, () -> startMatch(true)), 52, 24);
+            add(button("Contro il bot", true, this::showDifficulties), 52, 24);
         }
-        add(button("Due giocatori sullo stesso schermo", false, () -> startMatch(false)), 50, 9);
-        add(button("Prove del torneo", false, this::showTournament), 50, 9);
+        add(button("Due giocatori sullo stesso schermo", false, () -> showTournament(null)), 50, 9);
         add(button(getString(R.string.customize_names), false, this::showNameEditor), 48, 9);
         add(button("Regole del duello", false, this::showRules), 48, 9);
     }
@@ -292,15 +335,54 @@ public final class MainActivity extends Activity {
                 .show();
     }
 
-    private void showTournament() {
+    private void showDifficulties() {
         showingMatch = false;
-        showingTournament = true;
+        menuScreen = MenuScreen.DIFFICULTIES;
+        browsingDifficulty = null;
         cancelBot();
         screen();
         add(button("‹ Menu", false, this::showHome), 42, 2);
-        TextView title = label("Torneo delle Due Scuole", 29, Palette.TEXT, true);
-        title.setTypeface(Typeface.create("serif", Typeface.BOLD));
-        add(title, WRAP, 18);
+        add(menuTitle(getString(R.string.choose_difficulty)), WRAP, 18);
+        add(label(getString(R.string.campaign_rule), 15, Palette.MUTED, false), WRAP, 8);
+        for (Bot.Difficulty difficulty : Bot.Difficulty.values()) {
+            String title = getString(R.string.difficulty_progress, difficultyName(difficulty),
+                    trialsCleared(difficulty), Tournament.values().length);
+            add(button(title, false, () -> showTournament(difficulty)), 52, 12);
+        }
+    }
+
+    private TextView menuTitle(String title) {
+        TextView view = label(title, 29, Palette.TEXT, true);
+        view.setTypeface(Typeface.create("serif", Typeface.BOLD));
+        return view;
+    }
+
+    private String difficultyName(Bot.Difficulty difficulty) {
+        switch (difficulty) {
+            case EASY: return getString(R.string.difficulty_easy);
+            case MEDIUM: return getString(R.string.difficulty_medium);
+            case HARD: return getString(R.string.difficulty_hard);
+        }
+        throw new AssertionError(difficulty);
+    }
+
+    private void showTournament(Bot.Difficulty difficulty) {
+        showingMatch = false;
+        menuScreen = MenuScreen.TRIALS;
+        browsingDifficulty = difficulty;
+        cancelBot();
+        screen();
+        if (difficulty == null) {
+            add(button("‹ Menu", false, this::showHome), 42, 2);
+        } else {
+            add(button(getString(R.string.back_to_difficulties), false, this::showDifficulties), 42, 2);
+        }
+        add(menuTitle("Torneo delle Due Scuole"), WRAP, 18);
+        if (difficulty != null) {
+            add(label(getString(R.string.difficulty_progress, difficultyName(difficulty),
+                    trialsCleared(difficulty), Tournament.values().length), 15, Palette.AMBER, true), WRAP, 8);
+        }
+        Tournament previous = null;
         for (Tournament event : Tournament.values()) {
             LinearLayout card = new LinearLayout(this);
             card.setOrientation(LinearLayout.VERTICAL);
@@ -308,26 +390,25 @@ public final class MainActivity extends Activity {
             card.setBackground(surface(Palette.PANEL, Palette.EDGE, 12));
             card.addView(label(event.chapter, 13, Palette.AMBER, true));
             card.addView(label(event.title, 21, Palette.TEXT, true));
-            card.addView(label(event.story, 14, Palette.MUTED, false));
-            LinearLayout.LayoutParams play = new LinearLayout.LayoutParams(MATCH, dp(46));
-            play.topMargin = dp(9);
-            card.addView(button("Gioca · " + event.title, false, () -> chooseOpponent(event)), play);
+            if (canStart(event, difficulty)) {
+                card.addView(label(event.story, 14, Palette.MUTED, false));
+                boolean cleared = difficulty != null && event.ordinal() < trialsCleared(difficulty);
+                String action = getString(cleared ? R.string.replay_chapter : R.string.play_chapter, event.title);
+                LinearLayout.LayoutParams play = new LinearLayout.LayoutParams(MATCH, dp(46));
+                play.topMargin = dp(9);
+                card.addView(button(action, false, () -> startMatch(event, difficulty)), play);
+            } else {
+                card.addView(label(getString(R.string.locked_chapter, previous.title), 14, Palette.MUTED, false));
+            }
             add(card, WRAP, 12);
+            previous = event;
         }
-    }
-
-    private void chooseOpponent(Tournament event) {
-        new AlertDialog.Builder(this)
-                .setTitle(event.title)
-                .setItems(new String[]{"Contro il bot", "Due giocatori sullo stesso schermo"},
-                        (dialog, choice) -> startMatch(event.mode, choice == 0))
-                .setNegativeButton("Annulla", null)
-                .show();
     }
 
     private void showMatch() {
         showingMatch = true;
-        showingTournament = false;
+        menuScreen = MenuScreen.HOME;
+        browsingDifficulty = null;
         mode = Duel.Kind.STEP;
         preview = null;
         screen();
@@ -353,7 +434,11 @@ public final class MainActivity extends Activity {
             name.setSingleLine(true);
             name.setEllipsize(TextUtils.TruncateAt.END);
             card.addView(name);
-            card.addView(label(i == 1 && againstBot ? "Bot" : "Giocatore", 12, Palette.MUTED, false));
+            String role = "Giocatore";
+            if (i == 1 && againstBot) {
+                role = matchDifficulty == null ? "Bot" : getString(R.string.bot_difficulty, difficultyName(matchDifficulty));
+            }
+            card.addView(label(role, 12, Palette.MUTED, false));
             wallCount[i] = label("", 12, Palette.TEXT, true);
             card.addView(wallCount[i]);
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, WRAP, 1);
@@ -403,10 +488,14 @@ public final class MainActivity extends Activity {
         confirm = button("Evoca muro", true, this::confirmWall);
         add(confirm, 46, 8);
         nextTrial = button("Prossima prova", true, () -> {
-            Tournament next = Tournament.forMode(state.mode()).next();
-            if (next != null) resetMatch(next.mode, againstBot);
+            Tournament next = unlockedNextTrial();
+            if (next != null) startMatch(next, matchDifficulty);
         });
         add(nextTrial, 46, 8);
+        retryTrial = button(getString(R.string.retry_trial), true, () -> {
+            if (mayRetryTrial()) startMatch(Tournament.forMode(state.mode()), matchDifficulty);
+        });
+        add(retryTrial, 46, 8);
         refresh(null);
         scheduleBot();
     }
@@ -500,9 +589,10 @@ public final class MainActivity extends Activity {
             return;
         }
         Duel.State position = state;
+        Bot.Difficulty difficulty = matchDifficulty == null ? Bot.Difficulty.HARD : matchDifficulty;
         int generation = ++searchGeneration;
         botSearch = botExecutor.submit(() -> {
-            Duel.Move move = Bot.choose(position);
+            Duel.Move move = Bot.choose(position, difficulty);
             runOnUiThread(() -> {
                 if (generation != searchGeneration || !showingMatch || state != position) {
                     return;
@@ -560,8 +650,8 @@ public final class MainActivity extends Activity {
             }
             styleButton(leverButton, false, interactive && lever != null);
         }
-        Tournament next = Tournament.forMode(state.mode()).next();
-        nextTrial.setVisibility(finished && next != null ? View.VISIBLE : View.GONE);
+        nextTrial.setVisibility(unlockedNextTrial() == null ? View.GONE : View.VISIBLE);
+        retryTrial.setVisibility(mayRetryTrial() ? View.VISIBLE : View.GONE);
 
         Duel.Error error = preview == null ? Duel.Error.NONE : Duel.check(state, preview);
         arena.present(state, mode, preview, error, lastMove, interactive);
@@ -583,9 +673,7 @@ public final class MainActivity extends Activity {
         if (message != null) {
             hint.setText(message);
         } else if (finished) {
-            if (state.hasFixedSeals()) hint.setText(R.string.hint_seal_win);
-            else if (draw) hint.setText(R.string.siege_draw_ending);
-            else hint.setText(Tournament.forMode(state.mode()).ending);
+            hint.setText(endingText(draw));
         } else if (!interactive) {
             hint.setText(R.string.hint_bot);
         } else if (preview != null) {
@@ -595,6 +683,29 @@ public final class MainActivity extends Activity {
         } else {
             hint.setText(R.string.hint_move);
         }
+    }
+
+    private Tournament unlockedNextTrial() {
+        if (state.winner == Duel.NO_WINNER) return null;
+        Tournament next = Tournament.forMode(state.mode()).next();
+        if (!againstBot) return next;
+        return next != null && matchDifficulty != null && state.winner == 0 && canStart(next, matchDifficulty)
+                ? next : null;
+    }
+
+    private boolean mayRetryTrial() {
+        return matchDifficulty != null && state.winner != Duel.NO_WINNER && state.winner != 0;
+    }
+
+    private String endingText(boolean draw) {
+        if (state.hasFixedSeals()) return getString(R.string.hint_seal_win);
+        if (mayRetryTrial()) return getString(draw ? R.string.campaign_draw : R.string.campaign_loss);
+        if (draw) return getString(R.string.siege_draw_ending);
+        String ending = Tournament.forMode(state.mode()).ending;
+        if (matchDifficulty != null && state.mode() == Duel.Mode.SIEGE) {
+            return ending + "\n" + getString(R.string.campaign_complete, difficultyName(matchDifficulty));
+        }
+        return ending;
     }
 
     private String siegeSummary(boolean finished) {

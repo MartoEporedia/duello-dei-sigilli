@@ -6,16 +6,35 @@ import java.util.List;
 
 public final class Bot {
     private static final int WIN = 100_000;
-    private static final int MAX_DEPTH = 7;
-    private static final int MAX_EXPANSIONS = 550;
-    private static final long THINK_TIME_NANOS = 450_000_000L;
-    private static final int ROOT_WALLS = 20;
-    private static final int REPLY_WALLS = 8;
     private static final int STEP_VALUE = 32;
+
+    public enum Difficulty {
+        EASY(1, 45, 100, 8, 4),
+        MEDIUM(4, 220, 260, 14, 7),
+        HARD(7, 550, 450, 20, 8);
+
+        private final int depth;
+        private final int expansions;
+        private final long timeNanos;
+        private final int rootWalls;
+        private final int replyWalls;
+
+        Difficulty(int depth, int expansions, int milliseconds, int rootWalls, int replyWalls) {
+            this.depth = depth;
+            this.expansions = expansions;
+            timeNanos = milliseconds * 1_000_000L;
+            this.rootWalls = rootWalls;
+            this.replyWalls = replyWalls;
+        }
+    }
 
     private Bot() {}
 
     public static Duel.Move choose(Duel.State state) {
+        return choose(state, Difficulty.HARD);
+    }
+
+    public static Duel.Move choose(Duel.State state, Difficulty difficulty) {
         if (state.winner != Duel.NO_WINNER || Thread.currentThread().isInterrupted()) {
             return null;
         }
@@ -23,15 +42,15 @@ public final class Bot {
         if (winningMove != null) {
             return winningMove;
         }
-        Search search = new Search();
+        Search search = new Search(difficulty);
         Position root = new Position(state, null, 0);
-        search.expand(root, ROOT_WALLS);
+        search.expand(root, difficulty.rootWalls);
         if (root.children.isEmpty()) {
             return null;
         }
 
         Position best = root.children.get(0);
-        for (int depth = 1; depth <= MAX_DEPTH; depth++) {
+        for (int depth = 1; depth <= difficulty.depth; depth++) {
             int result = search.score(root, depth, -WIN, WIN, 0);
             if (search.exhausted) {
                 break;
@@ -97,9 +116,15 @@ public final class Bot {
     }
 
     private static final class Search {
-        private final long deadline = System.nanoTime() + THINK_TIME_NANOS;
+        private final Difficulty difficulty;
+        private final long deadline;
         private int expansions;
         private boolean exhausted;
+
+        Search(Difficulty difficulty) {
+            this.difficulty = difficulty;
+            deadline = System.nanoTime() + difficulty.timeNanos;
+        }
 
         int score(Position position, int depth, int alpha, int beta, int ply) {
             if (Thread.currentThread().isInterrupted()) {
@@ -116,11 +141,11 @@ public final class Bot {
                 return position.value;
             }
             if (position.children == null) {
-                if (expansions >= MAX_EXPANSIONS || System.nanoTime() >= deadline) {
+                if (expansions >= difficulty.expansions || System.nanoTime() >= deadline) {
                     exhausted = true;
                     return 0;
                 }
-                expand(position, REPLY_WALLS);
+                expand(position, difficulty.replyWalls);
             }
             if (position.children.isEmpty()) {
                 return position.value;
