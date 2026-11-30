@@ -324,7 +324,7 @@ public final class ArchiveActivity extends Activity {
         boolean active = interactive();
         for (int player = 0; player <= 1; player++) {
             String name = names[player] + (player == 1 && bot ? " · Bot" : "");
-            players[player].setText(name + "\n" + score(player));
+            players[player].setText(getString(R.string.archive_player_score, name, score(player)));
         }
         if (finished) {
             status.setText(state.winner == ArchiveGame.DRAW ? "Pareggio" : names[state.winner] + " vince");
@@ -356,8 +356,11 @@ public final class ArchiveActivity extends Activity {
     private String score(int player) {
         switch (story.game) {
             case EXILE:
-                return player == state.escort ? "Scorta · " + (ArchiveGame.ESCORT_LIMIT - state.escortTurns)
-                        + " turni rimasti" : "Accerchiamento";
+                if (player == state.escort) {
+                    return "Scorta · " + (ArchiveGame.ESCORT_LIMIT - state.escortTurns) + " turni rimasti";
+                }
+                return state.escort == 0 ? "Accerchiamento"
+                        : "Accerchiamento\nPrima manche · " + escapeTime(state.firstEscortResult);
             case FORGES: return state.objectives(player) + "/2 fucine · " + state.stock(player) + " in riserva";
             case EMBERS: return state.objectives(player) + "/2 bracieri";
             case CLOISTER: return state.objectives(player) + "/2 lanterne";
