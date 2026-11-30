@@ -34,7 +34,13 @@
     <string name="open_gate">Apri la porta %1$d</string>
     <string name="close_gate">Chiudi la porta %1$d</string>
     <string name="siege_draw">Assedio in parità</string>
-    <string name="siege_draw_ending">La torre resta contesa. Le due scuole sospendono la sfida fino al prossimo torneo.</string>
+    <string name="siege_both_timeout">Entrambi avete esaurito i turni prima di raggiungere E5.</string>
+    <string name="siege_same_time">Entrambi avete raggiunto E5 in %1$s.</string>
+    <string name="siege_attacking">Attacchi. Porta la tua pedina sulla torre in E5.</string>
+    <string name="siege_defending">Difendi. Usa le caselle e i muri per rallentare chi attacca.</string>
+    <string name="siege_defending_no_walls">Difendi. Hai esaurito i muri, puoi ancora muovere la pedina.</string>
+    <string name="siege_victory_rule">Porta la tua pedina sulla torre in E5 entro %1$d turni di attacco. Poi si ricomincia con i ruoli invertiti. Vince chi arriva alla torre in meno turni. Se uno solo arriva, vince chi ci è riuscito. A parità di tempo o con due tentativi scaduti è pareggio.</string>
+    <string name="siege_walls_rule">Chi difende ha %1$d muri per rallentare chi attacca. La torre deve restare raggiungibile e chi attacca può entrarvi anche se è presidiata.</string>
     <string name="siege_status">Manche %1$d/2 · %2$s attacca · turni rimasti %3$d</string>
     <string name="siege_first">Prima manche · %1$s, %2$s</string>
     <string name="siege_results">%1$s, %2$s · %3$s, %4$s</string>

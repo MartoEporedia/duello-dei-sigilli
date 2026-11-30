@@ -11,7 +11,7 @@ Le quattro prove raccontano la rivalità tra due scuole di magia. In singolo ci 
 - **Classica**. Attraversa l’arena e raggiungi la riga opposta.
 - **Caccia alle Rune**. Raccogli tre delle cinque rune sparse nell’archivio.
 - **Duello delle Porte**. Aziona le leve per aprire o chiudere i passaggi verso la riga opposta.
-- **Assedio alla Torre**. Raggiungi la torre entro dodici turni da attaccante, poi inverti i ruoli. Vince chi impiega meno turni.
+- **Assedio alla Torre**. Raggiungi la torre in E5 entro sedici turni, poi inverti i ruoli. Chi difende dispone di tre muri. Vince chi raggiunge la torre in meno turni.
 
 ## Altri giochi
 

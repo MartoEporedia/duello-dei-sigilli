@@ -12,6 +12,7 @@ public final class Duel {
     public static final int NO_WINNER = -1;
     public static final int DRAW = 2;
     public static final int SIEGE_LIMIT = Trial.SIEGE_LIMIT;
+    public static final int SIEGE_WALLS = Trial.SIEGE_WALLS;
     public static final int RUNES_TO_WIN = Trial.RUNES_TO_WIN;
     static final int UNREACHABLE = SIZE * SIZE;
     private static final int ANY_GOAL = 0;
@@ -147,6 +148,14 @@ public final class Duel {
             return trial.siegeAttacker;
         }
 
+        public int siegeLimit() {
+            return trial.siegeLimit();
+        }
+
+        public int siegeWallLimit() {
+            return trial.siegeWalls();
+        }
+
         public int siegeTurns() {
             return trial.siegeTurns;
         }
@@ -187,8 +196,8 @@ public final class Duel {
     private static State start(Trial trial) {
         int goalColumns = trial.mode == Mode.FIXED_SEALS ? FIXED_SEALS : FULL_ROW;
         int[] reserves = trial.mode == Mode.SIEGE
-                ? new int[]{trial.siegeAttacker == 0 ? 0 : STARTING_WALLS,
-                            trial.siegeAttacker == 1 ? 0 : STARTING_WALLS}
+                ? new int[]{trial.siegeAttacker == 0 ? 0 : trial.siegeWalls(),
+                            trial.siegeAttacker == 1 ? 0 : trial.siegeWalls()}
                 : new int[]{STARTING_WALLS, STARTING_WALLS};
         return new State(trial.siegeAttacker, NO_WINNER, new int[]{index(4, 8), index(4, 0)},
                 reserves, goalColumns, trial.mode == Mode.FIXED_SEALS ? new int[]{FIXED_SEALS, FIXED_SEALS}
@@ -376,7 +385,15 @@ public final class Duel {
 
     public static State restore(Mode mode, Move... playedMoves) {
         if (mode == Mode.FIXED_SEALS) return restoreFixedSeals(playedMoves);
-        State state = start(mode);
+        return replay(start(mode), playedMoves);
+    }
+
+    /** Replays an assault saved before the defender's wall budget was reduced. */
+    public static State restoreLegacySiege(Move... playedMoves) {
+        return replay(start(Trial.start(Mode.SIEGE, true)), playedMoves);
+    }
+
+    private static State replay(State state, Move[] playedMoves) {
         for (Move move : playedMoves) {
             state = play(state, move);
         }
@@ -455,8 +472,8 @@ public final class Duel {
         if (trial.mode == Mode.SIEGE && player == trial.siegeAttacker) {
             trial = trial.advanceSiege();
             boolean reached = move.kind == Kind.STEP && isTower(move.x, move.y);
-            if (reached || trial.siegeTurns == Trial.SIEGE_LIMIT) {
-                int result = reached ? trial.siegeTurns : Trial.SIEGE_TIMEOUT;
+            if (reached || trial.siegeTurns == trial.siegeLimit()) {
+                int result = reached ? trial.siegeTurns : trial.siegeLimit() + 1;
                 if (player == 0) return start(trial.secondSiege(result));
                 winner = result < trial.firstSiegeResult ? 1
                         : result > trial.firstSiegeResult ? 0 : DRAW;

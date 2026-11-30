@@ -2,8 +2,9 @@ package it.duellodeisigilli.engine;
 
 final class Trial {
     static final int CENTER = Duel.SIZE / 2;
-    static final int SIEGE_LIMIT = 12;
-    static final int SIEGE_TIMEOUT = SIEGE_LIMIT + 1;
+    static final int SIEGE_LIMIT = 16;
+    static final int SIEGE_WALLS = 3;
+    private static final int LEGACY_SIEGE_LIMIT = 12;
     static final int RUNES_TO_WIN = 3;
     private static final int[][] RUNES = {{2, 2}, {6, 2}, {4, 4}, {2, 6}, {6, 6}};
     private static final int[] RUNE_MASK = new int[Duel.SIZE * Duel.SIZE];
@@ -25,10 +26,11 @@ final class Trial {
     final int siegeTurns;
     final int firstSiegeResult;
     final int[] recentLayouts;
+    final boolean legacySiege;
     private static final int[] EMPTY_HISTORY = new int[0];
 
     private Trial(Duel.Mode mode, int runesLeft, int amberRunes, int jadeRunes, int closedGates,
-                  int siegeAttacker, int siegeTurns, int firstSiegeResult, int[] recentLayouts) {
+                  int siegeAttacker, int siegeTurns, int firstSiegeResult, int[] recentLayouts, boolean legacySiege) {
         this.mode = mode;
         this.runesLeft = runesLeft;
         this.amberRunes = amberRunes;
@@ -38,11 +40,24 @@ final class Trial {
         this.siegeTurns = siegeTurns;
         this.firstSiegeResult = firstSiegeResult;
         this.recentLayouts = recentLayouts;
+        this.legacySiege = legacySiege;
     }
 
     static Trial start(Duel.Mode mode) {
+        return start(mode, false);
+    }
+
+    static Trial start(Duel.Mode mode, boolean legacySiege) {
         return new Trial(mode, mode == Duel.Mode.RUNES ? (1 << RUNES.length) - 1 : 0, 0, 0,
-                mode == Duel.Mode.GATES ? (1 << GATES.length) - 1 : 0, 0, 0, 0, EMPTY_HISTORY);
+                mode == Duel.Mode.GATES ? (1 << GATES.length) - 1 : 0, 0, 0, 0, EMPTY_HISTORY, legacySiege);
+    }
+
+    int siegeLimit() {
+        return legacySiege ? LEGACY_SIEGE_LIMIT : SIEGE_LIMIT;
+    }
+
+    int siegeWalls() {
+        return legacySiege ? Duel.STARTING_WALLS : SIEGE_WALLS;
     }
 
     int collected(int player) {
@@ -51,21 +66,21 @@ final class Trial {
 
     Trial collect(int player, int rune) {
         return new Trial(mode, runesLeft & ~rune, amberRunes + (player == 0 ? 1 : 0),
-                jadeRunes + (player == 1 ? 1 : 0), closedGates, siegeAttacker, siegeTurns, firstSiegeResult, recentLayouts);
+                jadeRunes + (player == 1 ? 1 : 0), closedGates, siegeAttacker, siegeTurns, firstSiegeResult, recentLayouts, legacySiege);
     }
 
     Trial toggleGate(int lever) {
         return new Trial(mode, runesLeft, amberRunes, jadeRunes, closedGates ^ lever,
-                siegeAttacker, siegeTurns, firstSiegeResult, recentLayouts);
+                siegeAttacker, siegeTurns, firstSiegeResult, recentLayouts, legacySiege);
     }
 
     Trial advanceSiege() {
         return new Trial(mode, runesLeft, amberRunes, jadeRunes, closedGates, siegeAttacker,
-                siegeTurns + 1, firstSiegeResult, recentLayouts);
+                siegeTurns + 1, firstSiegeResult, recentLayouts, legacySiege);
     }
 
     Trial secondSiege(int result) {
-        return new Trial(mode, runesLeft, amberRunes, jadeRunes, closedGates, 1, 0, result, recentLayouts);
+        return new Trial(mode, runesLeft, amberRunes, jadeRunes, closedGates, 1, 0, result, recentLayouts, legacySiege);
     }
 
     Trial remember(int priorLayout, boolean resetHistory) {
@@ -76,7 +91,7 @@ final class Trial {
             System.arraycopy(recentLayouts, 0, history, 1, history.length - 1);
         }
         return new Trial(mode, runesLeft, amberRunes, jadeRunes, closedGates, siegeAttacker,
-                siegeTurns, firstSiegeResult, history);
+                siegeTurns, firstSiegeResult, history, legacySiege);
     }
 
     static int runeAt(int x, int y) {
