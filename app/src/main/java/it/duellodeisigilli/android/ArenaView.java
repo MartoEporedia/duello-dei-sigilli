@@ -107,9 +107,16 @@ final class ArenaView extends FrameLayout {
                     } else if (x == state.x(1) && y == state.y(1)) {
                         coordinate += ", " + playerNames[1];
                     }
-                    if (state.isGoal(x, y, state.turn)) {
-                        coordinate += state.hasFixedSeals() ? ", sigillo da spezzare" : ", riga di arrivo";
+                    int goalPlayer = state.mode() == Duel.Mode.SIEGE ? state.siegeAttacker() : state.turn;
+                    if (state.isGoal(x, y, goalPlayer)) {
+                        coordinate += state.mode() == Duel.Mode.SIEGE ? ", torre"
+                                : state.hasFixedSeals() ? ", sigillo da spezzare" : ", riga di arrivo";
                     }
+                    if (state.hasRune(x, y)) coordinate += ", runa da raccogliere";
+                    int lever = state.lever(x, y);
+                    if (lever != 0) coordinate += ", leva " + (Integer.numberOfTrailingZeros(lever) + 1);
+                    int gate = state.gate(x, y);
+                    if (gate != 0) coordinate += state.isGateClosed(gate) ? ", porta chiusa sotto" : ", porta aperta sotto";
                     if (steps.contains(new Duel.Move(Duel.Kind.STEP, x, y))) {
                         coordinate += ", mossa disponibile";
                     }
@@ -209,9 +216,29 @@ final class ArenaView extends FrameLayout {
                 paint.setColor(color);
                 canvas.drawRoundRect(left + gap, top + gap, left + cell - gap, top + cell - gap,
                         cell * 0.1f, cell * 0.1f, paint);
+                float centerX = left + cell / 2;
+                float centerY = top + cell / 2;
                 if (fixedSeals && goalOwner >= 0) {
-                    jewel(canvas, left + cell / 2, top + cell / 2, cell * 0.245f,
-                            Palette.color(goalOwner), goalOwner == 0);
+                    jewel(canvas, centerX, centerY, cell * 0.245f, Palette.color(goalOwner), goalOwner == 0);
+                } else if (state.mode() == Duel.Mode.SIEGE && goalOwner >= 0) {
+                    tower(canvas, centerX, centerY, Palette.color(goalOwner));
+                }
+                if (state.hasRune(x, y)) {
+                    paint.setColor(0xff4d3a60);
+                    canvas.drawCircle(centerX, centerY, cell * 0.33f, paint);
+                    jewel(canvas, centerX, centerY, cell * 0.22f, 0xffe5bcff, true);
+                }
+                int lever = state.lever(x, y);
+                if (lever != 0) lever(canvas, centerX, centerY, lever);
+            }
+        }
+
+        if (state.mode() == Duel.Mode.GATES) {
+            for (int y = 0; y < Duel.SIZE - 1; y++) {
+                for (int x = 0; x < Duel.SIZE; x++) {
+                    int gate = state.gate(x, y);
+                    if (gate != 0) gate(canvas, inset + (x + 0.5f) * cell, inset + (y + 1) * cell,
+                            gate, state.isGateClosed(gate));
                 }
             }
         }
@@ -257,6 +284,47 @@ final class ArenaView extends FrameLayout {
             canvas.drawCircle(centerX, centerY, cell * 0.25f, paint);
             jewel(canvas, centerX, centerY, cell * 0.14f, Palette.color(player), player == 0);
         }
+    }
+
+    private void tower(Canvas canvas, float x, float y, int color) {
+        paint.setColor(color);
+        canvas.drawRect(x - cell * 0.20f, y - cell * 0.14f, x + cell * 0.20f, y + cell * 0.22f, paint);
+        for (int offset = -1; offset <= 1; offset++) {
+            float center = x + offset * cell * 0.15f;
+            canvas.drawRect(center - cell * 0.05f, y - cell * 0.23f,
+                    center + cell * 0.05f, y, paint);
+        }
+        paint.setColor(0xff211a29);
+        canvas.drawRect(x - cell * 0.06f, y + cell * 0.04f, x + cell * 0.06f, y + cell * 0.22f, paint);
+    }
+
+    private void lever(Canvas canvas, float x, float y, int lever) {
+        paint.setColor(gateColor(lever));
+        canvas.drawCircle(x, y, cell * 0.24f, paint);
+        paint.setColor(0xff211a29);
+        paint.setTextSize(cell * 0.28f);
+        canvas.drawText(lever == 1 ? "1" : "2", x, y + cell * 0.10f, paint);
+    }
+
+    private void gate(Canvas canvas, float x, float y, int gate, boolean closed) {
+        float width = cell * 0.47f;
+        float thickness = cell * 0.085f;
+        paint.setColor(0xff15121d);
+        canvas.drawRoundRect(x - width, y - thickness * 1.5f, x + width, y + thickness * 1.5f,
+                thickness, thickness, paint);
+        paint.setColor(gateColor(gate));
+        if (closed) {
+            canvas.drawRoundRect(x - width, y - thickness, x + width, y + thickness, thickness, thickness, paint);
+        } else {
+            canvas.drawRoundRect(x - width, y - thickness, x - cell * 0.21f, y + thickness,
+                    thickness, thickness, paint);
+            canvas.drawRoundRect(x + cell * 0.21f, y - thickness, x + width, y + thickness,
+                    thickness, thickness, paint);
+        }
+    }
+
+    private int gateColor(int gate) {
+        return gate == 1 ? 0xffd8acff : 0xff80bdff;
     }
 
     private int wallColor(int owner) {

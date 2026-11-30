@@ -48,6 +48,7 @@ public final class MainActivity extends Activity {
     private boolean hasMatch;
     private boolean againstBot;
     private boolean showingMatch;
+    private boolean showingTournament;
     private Future<?> botSearch;
     private int searchGeneration;
 
@@ -55,6 +56,9 @@ public final class MainActivity extends Activity {
     private TextView turn;
     private TextView hint;
     private TextView confirm;
+    private TextView leverButton;
+    private TextView nextTrial;
+    private TextView siegeStatus;
     private final TextView[] wallCount = new TextView[2];
     private final LinearLayout[] playerCards = new LinearLayout[2];
     private final TextView[] controls = new TextView[3];
@@ -70,13 +74,15 @@ public final class MainActivity extends Activity {
         if (saved != null && saved.getBoolean("match") && hasMatch) {
             showMatch();
             int modeIndex = saved.getInt("mode");
-            if (modeIndex >= 0 && modeIndex < Duel.Kind.values().length && canPlay()) {
+            if (modeIndex >= 0 && modeIndex < controls.length && canPlay()) {
                 mode = Duel.Kind.values()[modeIndex];
                 if (mode != Duel.Kind.STEP && saved.containsKey("preview")) {
                     preview = Duel.Move.decode(saved.getInt("preview"));
                 }
                 refresh(null);
             }
+        } else if (saved != null && saved.getBoolean("tournament")) {
+            showTournament();
         } else {
             showHome();
         }
@@ -86,6 +92,7 @@ public final class MainActivity extends Activity {
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putBoolean("match", showingMatch);
+        out.putBoolean("tournament", showingTournament);
         out.putInt("mode", mode.ordinal());
         if (preview != null) {
             out.putInt("preview", preview.encode());
@@ -101,7 +108,7 @@ public final class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (showingMatch) {
+        if (showingMatch || showingTournament) {
             showHome();
         } else {
             super.onBackPressed();
@@ -120,42 +127,50 @@ public final class MainActivity extends Activity {
             for (int i = 0; i < playedMoves.length; i++) {
                 playedMoves[i] = Duel.Move.decode(moves.charAt(i) - 'A');
             }
-            state = preferences.getBoolean("fullRowGoal", false)
-                    ? Duel.restore(playedMoves) : Duel.restoreFixedSeals(playedMoves);
-            lastMove = playedMoves.length == 0 ? null : playedMoves[playedMoves.length - 1];
+            String fallback = (preferences.getBoolean("fullRowGoal", false)
+                    ? Duel.Mode.CLASSIC : Duel.Mode.FIXED_SEALS).name();
+            Duel.Mode savedMode = Duel.Mode.valueOf(preferences.getString("duelMode", fallback));
+            state = Duel.restore(savedMode, playedMoves);
+            boolean newSiegeRound = savedMode == Duel.Mode.SIEGE && state.siegeTurns() == 0;
+            lastMove = playedMoves.length == 0 || newSiegeRound ? null : playedMoves[playedMoves.length - 1];
             transcript.append(moves);
         } catch (IllegalArgumentException invalidSave) {
             state = Duel.start();
             lastMove = null;
             hasMatch = false;
-            preferences.edit().remove("hasMatch").remove("bot").remove("moves").remove("fullRowGoal").apply();
+            preferences.edit().remove("hasMatch").remove("bot").remove("moves")
+                    .remove("fullRowGoal").remove("duelMode").apply();
         }
     }
 
     private void saveMatch() {
         preferences.edit().putBoolean("hasMatch", hasMatch).putBoolean("bot", againstBot)
-                .putBoolean("fullRowGoal", !state.hasFixedSeals())
+                .putString("duelMode", state.mode().name())
                 .putString("moves", transcript.toString()).apply();
     }
 
     private void startMatch(boolean bot) {
+        startMatch(Duel.Mode.CLASSIC, bot);
+    }
+
+    private void startMatch(Duel.Mode trial, boolean bot) {
         if (hasMatch && transcript.length() > 0 && state.winner == Duel.NO_WINNER) {
             new AlertDialog.Builder(this)
                     .setTitle("Iniziare un nuovo duello?")
                     .setMessage("La partita in corso verrà sostituita.")
                     .setNegativeButton("Annulla", null)
-                    .setPositiveButton("Nuovo duello", (dialog, button) -> resetMatch(bot))
+                    .setPositiveButton("Nuovo duello", (dialog, button) -> resetMatch(trial, bot))
                     .show();
         } else {
-            resetMatch(bot);
+            resetMatch(trial, bot);
         }
     }
 
-    private void resetMatch(boolean bot) {
+    private void resetMatch(Duel.Mode trial, boolean bot) {
         cancelBot();
         hasMatch = true;
         againstBot = bot;
-        state = Duel.start();
+        state = Duel.start(trial);
         lastMove = null;
         transcript.setLength(0);
         saveMatch();
@@ -198,6 +213,7 @@ public final class MainActivity extends Activity {
 
     private void showHome() {
         showingMatch = false;
+        showingTournament = false;
         cancelBot();
         screen();
         add(label("Torneo delle due scuole", 13, Palette.AMBER, true), WRAP, 18);
@@ -217,6 +233,7 @@ public final class MainActivity extends Activity {
             add(button("Contro il bot", true, () -> startMatch(true)), 52, 24);
         }
         add(button("Due giocatori sullo stesso schermo", false, () -> startMatch(false)), 50, 9);
+        add(button("Prove del torneo", false, this::showTournament), 50, 9);
         add(button(getString(R.string.customize_names), false, this::showNameEditor), 48, 9);
         add(button("Regole del duello", false, this::showRules), 48, 9);
     }
@@ -275,14 +292,50 @@ public final class MainActivity extends Activity {
                 .show();
     }
 
+    private void showTournament() {
+        showingMatch = false;
+        showingTournament = true;
+        cancelBot();
+        screen();
+        add(button("‹ Menu", false, this::showHome), 42, 2);
+        TextView title = label("Torneo delle Due Scuole", 29, Palette.TEXT, true);
+        title.setTypeface(Typeface.create("serif", Typeface.BOLD));
+        add(title, WRAP, 18);
+        for (Tournament event : Tournament.values()) {
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setPadding(dp(14), dp(12), dp(14), dp(12));
+            card.setBackground(surface(Palette.PANEL, Palette.EDGE, 12));
+            card.addView(label(event.chapter, 13, Palette.AMBER, true));
+            card.addView(label(event.title, 21, Palette.TEXT, true));
+            card.addView(label(event.story, 14, Palette.MUTED, false));
+            LinearLayout.LayoutParams play = new LinearLayout.LayoutParams(MATCH, dp(46));
+            play.topMargin = dp(9);
+            card.addView(button("Gioca · " + event.title, false, () -> chooseOpponent(event)), play);
+            add(card, WRAP, 12);
+        }
+    }
+
+    private void chooseOpponent(Tournament event) {
+        new AlertDialog.Builder(this)
+                .setTitle(event.title)
+                .setItems(new String[]{"Contro il bot", "Due giocatori sullo stesso schermo"},
+                        (dialog, choice) -> startMatch(event.mode, choice == 0))
+                .setNegativeButton("Annulla", null)
+                .show();
+    }
+
     private void showMatch() {
         showingMatch = true;
+        showingTournament = false;
         mode = Duel.Kind.STEP;
         preview = null;
         screen();
         LinearLayout toolbar = row();
         toolbar.addView(button("‹ Menu", false, this::showHome), new LinearLayout.LayoutParams(WRAP, dp(42)));
-        TextView title = label("Duello dei Sigilli", 21, Palette.TEXT, false);
+        Tournament event = Tournament.forMode(state.mode());
+        String caption = event == Tournament.CLASSIC ? "Duello dei Sigilli" : event.title;
+        TextView title = label(caption, 21, Palette.TEXT, false);
         title.setTypeface(Typeface.create("serif", Typeface.BOLD));
         title.setGravity(Gravity.CENTER);
         toolbar.addView(title, new LinearLayout.LayoutParams(0, WRAP, 1));
@@ -313,6 +366,12 @@ public final class MainActivity extends Activity {
         turn = label("", 19, Palette.TEXT, true);
         turn.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         add(turn, WRAP, 11);
+        if (state.mode() == Duel.Mode.SIEGE) {
+            siegeStatus = label("", 13, Palette.MUTED, false);
+            add(siegeStatus, WRAP, 5);
+        } else {
+            siegeStatus = null;
+        }
         arena = new ArenaView(this, playerNames, this::select);
         add(arena, WRAP, 8);
 
@@ -331,33 +390,46 @@ public final class MainActivity extends Activity {
             actions.addView(controls[i], params);
         }
         add(actions, WRAP, 10);
+        if (state.mode() == Duel.Mode.GATES) {
+            leverButton = button("Aziona la leva", false, this::operateLever);
+            add(leverButton, 44, 7);
+        } else {
+            leverButton = null;
+        }
 
         hint = label("", 13, Palette.MUTED, false);
         hint.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         add(hint, WRAP, 7);
         confirm = button("Evoca muro", true, this::confirmWall);
         add(confirm, 46, 8);
+        nextTrial = button("Prossima prova", true, () -> {
+            Tournament next = Tournament.forMode(state.mode()).next();
+            if (next != null) resetMatch(next.mode, againstBot);
+        });
+        add(nextTrial, 46, 8);
         refresh(null);
         scheduleBot();
     }
 
     private void showRules() {
         boolean fixedSeals = showingMatch && state.hasFixedSeals();
+        Tournament event = Tournament.forMode(showingMatch ? state.mode() : Duel.Mode.CLASSIC);
         String victoryRule = fixedSeals
                 ? "Vince chi raggiunge uno dei due sigilli del proprio colore sul lato opposto."
-                : "Vince chi raggiunge una qualsiasi casella della riga sul lato opposto.";
+                : event.rule;
         String captureRule = fixedSeals ? " Se presidia un tuo sigillo adiacente, puoi raggiungerlo comunque." : "";
-        String wallRule = fixedSeals ? "una via verso ciascun sigillo ancora raggiungibile."
-                : "almeno una via verso la propria riga di arrivo.";
+        String walls = event == Tournament.SIEGE
+                ? "Chi difende dispone di otto muri. Il sigillo deve restare raggiungibile e chi attacca può raggiungerlo anche se è presidiato. A parità di turni, o se entrambi falliscono, è pareggio."
+                : "Ogni mago dispone di otto muri.";
+        if (fixedSeals) walls += " Deve restare una via verso ciascun sigillo ancora raggiungibile.";
         new AlertDialog.Builder(this)
                 .setTitle("Regole del duello")
                 .setMessage(victoryRule + "\n\n"
                         + "A ogni turno puoi avanzare di una casella in orizzontale o in verticale. "
                         + "Se l’avversario è adiacente, puoi saltarlo. Se un muro o il bordo blocca il salto, "
                         + "puoi aggirarlo di lato." + captureRule + "\n\n"
-                        + "Ogni mago ha otto muri. Scegli un orientamento, tocca un incrocio e conferma. "
-                        + "Un muro copre due passaggi, non può incrociare o sovrapporsi a un altro muro "
-                        + "e deve lasciare a entrambi i maghi " + wallRule)
+                        + walls + " Per evocare un muro, scegli un orientamento, tocca un incrocio e conferma. "
+                        + "I muri non possono incrociarsi o sovrapporsi.")
                 .setPositiveButton("Chiudi", null)
                 .show();
     }
@@ -400,14 +472,26 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void operateLever() {
+        if (!canPlay()) return;
+        Duel.Move move = Duel.leverMove(state);
+        if (move == null) return;
+        Duel.Error error = Duel.check(state, move);
+        if (error == Duel.Error.NONE) play(move);
+        else refresh(errorMessage(error));
+    }
+
     private void play(Duel.Move move) {
+        int attacker = state.siegeAttacker();
         state = Duel.play(state, move);
-        lastMove = move;
+        boolean swapped = attacker != state.siegeAttacker();
+        lastMove = swapped ? null : move;
         transcript.append((char) ('A' + move.encode()));
         mode = Duel.Kind.STEP;
         preview = null;
         saveMatch();
         refresh(null);
+        if (swapped) turn.announceForAccessibility("Seconda manche. I ruoli si invertono.");
         scheduleBot();
     }
 
@@ -443,11 +527,14 @@ public final class MainActivity extends Activity {
 
     private void refresh(String message) {
         int current = state.winner == Duel.NO_WINNER ? state.turn : state.winner;
-        int color = Palette.color(current);
+        boolean draw = state.winner == Duel.DRAW;
+        int color = draw ? Palette.TEXT : Palette.color(current);
         boolean finished = state.winner != Duel.NO_WINNER;
         boolean interactive = canPlay();
         turn.setTextColor(color);
-        if (finished) {
+        if (draw) {
+            turn.setText(R.string.siege_draw);
+        } else if (finished) {
             turn.setText(getString(R.string.winner, playerNames[current]));
         } else {
             turn.setText(getString(interactive ? R.string.current_turn : R.string.bot_turn, playerNames[current]));
@@ -455,8 +542,26 @@ public final class MainActivity extends Activity {
         for (int i = 0; i < 2; i++) {
             playerCards[i].setBackground(surface(Palette.PANEL, current == i ? color : Palette.EDGE, 12));
             int reserve = state.walls(i);
-            wallCount[i].setText(getResources().getQuantityString(R.plurals.wall_reserve, reserve, reserve));
+            String walls = getResources().getQuantityString(R.plurals.wall_reserve, reserve, reserve);
+            wallCount[i].setText(state.mode() == Duel.Mode.RUNES
+                    ? getString(R.string.runes_and_walls, state.collectedRunes(i), Duel.RUNES_TO_WIN, walls)
+                    : walls);
         }
+
+        if (siegeStatus != null) siegeStatus.setText(siegeSummary(finished));
+        if (leverButton != null) {
+            Duel.Move lever = Duel.leverMove(state);
+            if (lever == null) {
+                leverButton.setText(R.string.gate_step_onto_lever);
+            } else {
+                int gate = state.lever(lever.x, lever.y);
+                leverButton.setText(getString(state.isGateClosed(gate) ? R.string.open_gate : R.string.close_gate,
+                        Integer.numberOfTrailingZeros(gate) + 1));
+            }
+            styleButton(leverButton, false, interactive && lever != null);
+        }
+        Tournament next = Tournament.forMode(state.mode()).next();
+        nextTrial.setVisibility(finished && next != null ? View.VISIBLE : View.GONE);
 
         Duel.Error error = preview == null ? Duel.Error.NONE : Duel.check(state, preview);
         arena.present(state, mode, preview, error, lastMove, interactive);
@@ -466,7 +571,7 @@ public final class MainActivity extends Activity {
 
         for (int i = 0; i < controls.length; i++) {
             TextView control = controls[i];
-            boolean active = interactive && (i == 0 || state.walls(current) > 0);
+            boolean active = interactive && (i == 0 || state.canPlaceWall());
             boolean selected = Duel.Kind.values()[i] == mode && interactive;
             styleButton(control, selected, active);
             control.setSelected(selected);
@@ -478,7 +583,9 @@ public final class MainActivity extends Activity {
         if (message != null) {
             hint.setText(message);
         } else if (finished) {
-            hint.setText(state.hasFixedSeals() ? R.string.hint_seal_win : R.string.hint_win);
+            if (state.hasFixedSeals()) hint.setText(R.string.hint_seal_win);
+            else if (draw) hint.setText(R.string.siege_draw_ending);
+            else hint.setText(Tournament.forMode(state.mode()).ending);
         } else if (!interactive) {
             hint.setText(R.string.hint_bot);
         } else if (preview != null) {
@@ -490,11 +597,31 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private String siegeSummary(boolean finished) {
+        int attacker = state.siegeAttacker();
+        String first = siegeResult(state.firstSiegeResult());
+        if (finished) {
+            int second = state.isGoal(state.x(1), state.y(1), 1) ? state.siegeTurns() : Duel.SIEGE_LIMIT + 1;
+            return getString(R.string.siege_results, playerNames[0], first, playerNames[1], siegeResult(second));
+        }
+        String status = getString(R.string.siege_status, attacker + 1, playerNames[attacker],
+                Duel.SIEGE_LIMIT - state.siegeTurns());
+        return attacker == 0 ? status : status + "\n" + getString(R.string.siege_first, playerNames[0], first);
+    }
+
+    private String siegeResult(int turns) {
+        return turns > Duel.SIEGE_LIMIT ? getString(R.string.siege_timeout)
+                : getResources().getQuantityString(R.plurals.attack_turns, turns, turns);
+    }
+
     private String errorMessage(Duel.Error error) {
         switch (error) {
-            case NO_PATH: return state.hasFixedSeals()
-                    ? "Quel muro renderebbe irraggiungibile un sigillo."
-                    : "Quel muro chiuderebbe l’ultima via verso la riga di arrivo.";
+            case NO_PATH:
+                if (state.mode() == Duel.Mode.RUNES) return "Quel muro renderebbe irraggiungibile una runa.";
+                if (state.mode() == Duel.Mode.SIEGE) return "Quel muro chiuderebbe l’ultima via verso la torre.";
+                return state.hasFixedSeals() ? "Quel muro renderebbe irraggiungibile un sigillo."
+                        : "L’ultima via verso la riga di arrivo deve restare aperta.";
+            case ILLEGAL_LEVER: return "Per azionare una leva devi trovarti sulla sua casella.";
             case OVERLAP: return "Qui il muro ne incrocerebbe o coprirebbe un altro.";
             case NO_WALLS: return "Hai esaurito i muri.";
             case OUT_OF_BOUNDS: return "Scegli una posizione all’interno dell’arena.";

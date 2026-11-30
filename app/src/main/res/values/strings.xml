@@ -14,7 +14,20 @@
         <item quantity="one">%1$d muro</item>
         <item quantity="other">%1$d muri</item>
     </plurals>
-    <string name="hint_win">Traguardo raggiunto.</string>
+    <string name="runes_and_walls">Rune %1$d/%2$d · %3$s</string>
+    <string name="gate_step_onto_lever">Raggiungi una leva per azionarla</string>
+    <string name="open_gate">Apri la porta %1$d</string>
+    <string name="close_gate">Chiudi la porta %1$d</string>
+    <string name="siege_draw">Assedio in parità</string>
+    <string name="siege_draw_ending">La torre resta contesa. Le due scuole sospendono la sfida fino al prossimo torneo.</string>
+    <string name="siege_status">Manche %1$d/2 · %2$s attacca · turni rimasti %3$d</string>
+    <string name="siege_first">Prima manche · %1$s, %2$s</string>
+    <string name="siege_results">%1$s, %2$s · %3$s, %4$s</string>
+    <string name="siege_timeout">tempo scaduto</string>
+    <plurals name="attack_turns">
+        <item quantity="one">%1$d turno</item>
+        <item quantity="other">%1$d turni</item>
+    </plurals>
     <string name="hint_seal_win">Il sigillo si spezza e i muri di rune si spengono.</string>
     <string name="hint_bot">Attendi la mossa del bot.</string>
     <string name="hint_confirm_wall">Conferma il muro o tocca un altro incrocio.</string>

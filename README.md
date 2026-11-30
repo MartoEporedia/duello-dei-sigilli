@@ -4,6 +4,15 @@ Prototipo Android nativo di un duello tattico per due maghi. Ambra e Giada si sf
 
 L’app include una modalità contro il bot e una per due persone sullo stesso telefono. Funziona offline e salva una partita in corso. Puoi scegliere i nomi dal menu **Personalizza nomi**. Nel menu **Regole** trovi i dettagli su salti, aggiramenti e piazzamento dei muri.
 
+## Torneo delle Due Scuole
+
+Le quattro prove raccontano la rivalità tra due scuole di magia. Sono giocabili in qualsiasi ordine, contro il bot o sullo stesso telefono. Alla fine di ogni incontro puoi passare alla prova successiva.
+
+- **Classica**. Attraversa l’arena e raggiungi la riga opposta.
+- **Caccia alle Rune**. Raccogli tre delle cinque rune sparse nell’archivio.
+- **Duello delle Porte**. Aziona le leve per aprire o chiudere i passaggi verso la riga opposta.
+- **Assedio alla Torre**. Raggiungi la torre entro dodici turni da attaccante, poi inverti i ruoli. Vince chi impiega meno turni.
+
 ## Compilazione Android
 
 Apri questa cartella in Android Studio con JDK 17 o 21, Android SDK 35 e Build Tools 35.0.0. Puoi eseguire la configurazione `app` su un emulatore o un dispositivo con Android 6.0 o successivo. Per compilare da terminale su Linux o macOS:
