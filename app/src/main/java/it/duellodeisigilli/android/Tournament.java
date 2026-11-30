@@ -17,7 +17,7 @@ enum Tournament {
             "Oltre le porte, l’ultimo sigillo pulsa nel cuore della torre."),
     SIEGE(Duel.Mode.SIEGE, "Assedio alla Torre", "Il sigillo della tregua",
             "Le due scuole si sfidano per il diritto di riaccendere il sigillo. Ciascuna dovrà attaccare la torre e poi difenderla.",
-            "Raggiungi il sigillo centrale entro 12 turni da attaccante. Solo chi difende può evocare muri. La plancia si ripristina quando i ruoli si invertono. Vince chi arriva in meno turni.",
+            "Raggiungi la torre in E5 e poi inverti i ruoli. Vince chi conquista la torre in meno turni.",
             "Il sigillo della tregua si riaccende. Le due scuole mettono fine al torneo.");
 
     final Duel.Mode mode;

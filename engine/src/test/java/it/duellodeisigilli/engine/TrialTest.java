@@ -97,7 +97,7 @@ public final class TrialTest {
         assertEquals(0, state.siegeTurns());
         assertEquals(Duel.NO_WINNER, state.winner);
         assertEquals(-1, state.wallOwner(HORIZONTAL, 0, 0));
-        assertEquals(Duel.STARTING_WALLS, state.walls(0));
+        assertEquals(Duel.SIEGE_WALLS, state.walls(0));
         assertEquals(0, state.walls(1));
 
         Duel.State equal = state;
@@ -123,6 +123,37 @@ public final class TrialTest {
         for (int y = 1; y <= 3; y++) state = playThenWait(state, step(4, y));
         assertEquals(step(4, 4), Bot.choose(state));
         assertEquals(1, Duel.play(state, step(4, 4)).winner);
+    }
+
+    @Test
+    public void oldSiegeRestoresTheOriginalWallAndTurnLimits() {
+        Duel.Move[] playedMoves = {step(4, 7), new Duel.Move(HORIZONTAL, 0, 0)};
+        Duel.State legacy = Duel.restoreLegacySiege(playedMoves);
+        assertEquals(12, legacy.siegeLimit());
+        assertEquals(7, legacy.walls(1));
+        assertEquals(Duel.SIEGE_LIMIT, Duel.start(Duel.Mode.SIEGE).siegeLimit());
+        assertEquals(Duel.SIEGE_WALLS, Duel.start(Duel.Mode.SIEGE).walls(1));
+    }
+
+    @Test
+    public void aLegacyAndNewSaveCanReachDifferentRoundsAfterTwelveAttacks() {
+        Duel.State state = Duel.start(Duel.Mode.SIEGE);
+        List<Duel.Move> moves = new ArrayList<>();
+        for (int attempt = 1; attempt <= 12; attempt++) {
+            state = record(state, waitOnHomeRow(state), moves);
+            if (attempt < 12) state = record(state, waitOnHomeRow(state), moves);
+        }
+
+        Duel.Move[] playedMoves = moves.toArray(new Duel.Move[0]);
+        Duel.State legacy = Duel.restoreLegacySiege(playedMoves);
+        assertEquals(1, legacy.siegeAttacker());
+        assertEquals(8, legacy.walls(0));
+        assertEquals(13, legacy.firstSiegeResult());
+
+        Duel.State updated = Duel.restore(Duel.Mode.SIEGE, playedMoves);
+        assertEquals(0, updated.siegeAttacker());
+        assertEquals(12, updated.siegeTurns());
+        assertEquals(16, updated.siegeLimit());
     }
 
     private static Duel.Move step(int x, int y) {

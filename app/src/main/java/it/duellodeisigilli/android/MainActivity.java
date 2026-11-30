@@ -149,7 +149,8 @@ public final class MainActivity extends Activity {
             String fallback = (preferences.getBoolean("fullRowGoal", false)
                     ? Duel.Mode.CLASSIC : Duel.Mode.FIXED_SEALS).name();
             Duel.Mode savedMode = Duel.Mode.valueOf(preferences.getString("duelMode", fallback));
-            state = Duel.restore(savedMode, playedMoves);
+            state = savedMode == Duel.Mode.SIEGE && !preferences.getBoolean("rebalancedSiege", false)
+                    ? Duel.restoreLegacySiege(playedMoves) : Duel.restore(savedMode, playedMoves);
             String difficulty = preferences.getString("matchDifficulty", null);
             matchDifficulty = againstBot && difficulty != null ? Bot.Difficulty.valueOf(difficulty) : null;
             boolean newSiegeRound = savedMode == Duel.Mode.SIEGE && state.siegeTurns() == 0;
@@ -161,7 +162,7 @@ public final class MainActivity extends Activity {
             hasMatch = false;
             matchDifficulty = null;
             preferences.edit().remove("hasMatch").remove("bot").remove("moves")
-                    .remove("fullRowGoal").remove("duelMode").remove("matchDifficulty").apply();
+                    .remove("fullRowGoal").remove("duelMode").remove("matchDifficulty").remove("rebalancedSiege").apply();
         }
     }
 
@@ -169,6 +170,11 @@ public final class MainActivity extends Activity {
         SharedPreferences.Editor update = preferences.edit()
                 .putBoolean("hasMatch", hasMatch).putBoolean("bot", againstBot)
                 .putString("duelMode", state.mode().name()).putString("moves", transcript.toString());
+        if (state.mode() == Duel.Mode.SIEGE) {
+            update.putBoolean("rebalancedSiege", state.siegeWallLimit() == Duel.SIEGE_WALLS);
+        } else {
+            update.remove("rebalancedSiege");
+        }
         if (matchDifficulty == null) {
             update.remove("matchDifficulty");
         } else {
@@ -510,8 +516,11 @@ public final class MainActivity extends Activity {
                 : event.rule;
         String captureRule = fixedSeals ? " Se presidia un tuo sigillo adiacente, puoi raggiungerlo comunque." : "";
         String walls = event == Tournament.SIEGE
-                ? "Chi difende dispone di otto muri. Il sigillo deve restare raggiungibile e chi attacca può raggiungerlo anche se è presidiato. A parità di turni, o se entrambi falliscono, è pareggio."
+                ? getString(R.string.siege_walls_rule, state.siegeWallLimit())
                 : "Ogni mago dispone di otto muri.";
+        if (event == Tournament.SIEGE) {
+            victoryRule = getString(R.string.siege_victory_rule, state.siegeLimit());
+        }
         if (fixedSeals) walls += " Deve restare una via verso ciascun sigillo ancora raggiungibile.";
         new AlertDialog.Builder(this)
                 .setTitle("Regole del duello")
@@ -701,8 +710,14 @@ public final class MainActivity extends Activity {
 
     private String endingText(boolean draw) {
         if (state.hasFixedSeals()) return getString(R.string.hint_seal_win);
-        if (mayRetryTrial()) return getString(draw ? R.string.campaign_draw : R.string.campaign_loss);
-        if (draw) return getString(R.string.siege_draw_ending);
+        if (draw && state.mode() == Duel.Mode.SIEGE) {
+            int result = state.firstSiegeResult();
+            String reason = result > state.siegeLimit() ? getString(R.string.siege_both_timeout)
+                    : getString(R.string.siege_same_time,
+                            getResources().getQuantityString(R.plurals.attack_turns, result, result));
+            return mayRetryTrial() ? reason + "\n" + getString(R.string.campaign_draw) : reason;
+        }
+        if (mayRetryTrial()) return getString(R.string.campaign_loss);
         String ending = Tournament.forMode(state.mode()).ending;
         if (matchDifficulty != null && state.mode() == Duel.Mode.SIEGE) {
             return ending + "\n" + getString(R.string.campaign_complete, difficultyName(matchDifficulty));
@@ -714,16 +729,20 @@ public final class MainActivity extends Activity {
         int attacker = state.siegeAttacker();
         String first = siegeResult(state.firstSiegeResult());
         if (finished) {
-            int second = state.isGoal(state.x(1), state.y(1), 1) ? state.siegeTurns() : Duel.SIEGE_LIMIT + 1;
+            int second = state.isGoal(state.x(1), state.y(1), 1) ? state.siegeTurns() : state.siegeLimit() + 1;
             return getString(R.string.siege_results, playerNames[0], first, playerNames[1], siegeResult(second));
         }
         String status = getString(R.string.siege_status, attacker + 1, playerNames[attacker],
-                Duel.SIEGE_LIMIT - state.siegeTurns());
-        return attacker == 0 ? status : status + "\n" + getString(R.string.siege_first, playerNames[0], first);
+                state.siegeLimit() - state.siegeTurns());
+        if (attacker == 1) status += "\n" + getString(R.string.siege_first, playerNames[0], first);
+        int player = againstBot ? 0 : state.turn;
+        String instruction = player == attacker ? getString(R.string.siege_attacking)
+                : getString(state.walls(player) == 0 ? R.string.siege_defending_no_walls : R.string.siege_defending);
+        return status + "\n" + instruction;
     }
 
     private String siegeResult(int turns) {
-        return turns > Duel.SIEGE_LIMIT ? getString(R.string.siege_timeout)
+        return turns > state.siegeLimit() ? getString(R.string.siege_timeout)
                 : getResources().getQuantityString(R.plurals.attack_turns, turns, turns);
     }
 
