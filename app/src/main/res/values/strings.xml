@@ -1,0 +1,22 @@
+<resources>
+    <string name="app_name">Duello dei Sigilli</string>
+    <string name="winner">%1$s vince il duello</string>
+    <string name="current_turn">Turno di %1$s</string>
+    <string name="bot_turn">%1$s sta pensando…</string>
+    <string name="default_amber_name">Ambra</string>
+    <string name="default_jade_name">Giada</string>
+    <string name="customize_names">Personalizza nomi</string>
+    <string name="player_name_label">Nome di %1$s</string>
+    <string name="default_name_hint">Lascia vuoto un campo per ripristinare il nome predefinito.</string>
+    <string name="save_names">Salva</string>
+    <string name="duel_premise">Attraversa l’arena e spezza un sigillo rivale.</string>
+    <plurals name="wall_reserve">
+        <item quantity="one">%1$d muro</item>
+        <item quantity="other">%1$d muri</item>
+    </plurals>
+    <string name="hint_win">Il sigillo si spezza e i muri di rune si spengono.</string>
+    <string name="hint_bot">Attendi la mossa del bot.</string>
+    <string name="hint_confirm_wall">Conferma il muro o tocca un altro incrocio.</string>
+    <string name="hint_preview_wall">Tocca un incrocio per vedere l’anteprima del muro.</string>
+    <string name="hint_move">Tocca una casella illuminata o scegli un muro.</string>
+</resources>

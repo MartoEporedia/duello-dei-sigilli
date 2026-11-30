@@ -1,0 +1,23 @@
+# Duello dei Sigilli
+
+Prototipo Android nativo di un duello tattico per due maghi. Ambra e Giada si sfidano su una plancia 9×9. Vince chi raggiunge uno dei due sigilli del proprio colore sul lato opposto. A ogni turno puoi avanzare oppure evocare un muro di rune, purché entrambi i maghi abbiano ancora una via verso ciascuno dei propri sigilli.
+
+L’app include una modalità contro il bot e una per due persone sullo stesso telefono. Funziona offline e salva una partita in corso. Puoi scegliere i nomi dal menu **Personalizza nomi**. Nel menu **Regole** trovi i dettagli su salti, aggiramenti e piazzamento dei muri.
+
+## Compilazione Android
+
+Apri questa cartella in Android Studio con JDK 17 o 21, Android SDK 35 e Build Tools 35.0.0. Puoi eseguire la configurazione `app` su un emulatore o un dispositivo con Android 6.0 o successivo. Per compilare da terminale su Linux o macOS:
+
+```sh
+./gradlew :engine:test :app:assembleDebug :app:lintDebug
+```
+
+Su Windows usa `gradlew.bat`. Gradle salva l’APK in `app/build/outputs/apk/debug/app-debug.apk`.
+
+## Base per il porting iOS
+
+`engine` contiene lo stato della partita, la verifica delle mosse e il bot in Java senza dipendenze Android. `app` contiene l’interfaccia nativa e il salvataggio locale. Per un porting a Swift, il modulo `engine` è il riferimento per replicare regole, selezione delle mosse del bot e comportamento del salvataggio senza dipendere dalle viste Android.
+
+## Licenza
+
+Il progetto è distribuito con licenza [Apache 2.0](LICENSE).
