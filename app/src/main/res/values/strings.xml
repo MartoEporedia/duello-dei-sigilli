@@ -9,12 +9,13 @@
     <string name="player_name_label">Nome di %1$s</string>
     <string name="default_name_hint">Lascia vuoto un campo per ripristinare il nome predefinito.</string>
     <string name="save_names">Salva</string>
-    <string name="duel_premise">Attraversa l’arena e spezza un sigillo rivale.</string>
+    <string name="duel_premise">Attraversa l’arena e raggiungi la riga opposta.</string>
     <plurals name="wall_reserve">
         <item quantity="one">%1$d muro</item>
         <item quantity="other">%1$d muri</item>
     </plurals>
-    <string name="hint_win">Il sigillo si spezza e i muri di rune si spengono.</string>
+    <string name="hint_win">Traguardo raggiunto.</string>
+    <string name="hint_seal_win">Il sigillo si spezza e i muri di rune si spengono.</string>
     <string name="hint_bot">Attendi la mossa del bot.</string>
     <string name="hint_confirm_wall">Conferma il muro o tocca un altro incrocio.</string>
     <string name="hint_preview_wall">Tocca un incrocio per vedere l’anteprima del muro.</string>

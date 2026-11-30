@@ -45,10 +45,10 @@ public final class Bot {
     }
 
     private static Duel.Move winningStep(Duel.State state) {
-        int goalRow = state.turn == 0 ? 0 : Duel.SIZE - 1;
+        int goalRow = Duel.goalRow(state.turn);
         if (Math.abs(state.y(state.turn) - goalRow) <= 2) {
             for (Duel.Move step : Duel.steps(state)) {
-                if (Duel.isSeal(step.x, step.y, state.turn)) {
+                if (state.isGoal(step.x, step.y, state.turn)) {
                     return step;
                 }
             }

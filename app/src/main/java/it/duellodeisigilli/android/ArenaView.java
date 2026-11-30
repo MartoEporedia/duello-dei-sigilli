@@ -107,8 +107,8 @@ final class ArenaView extends FrameLayout {
                     } else if (x == state.x(1) && y == state.y(1)) {
                         coordinate += ", " + playerNames[1];
                     }
-                    if (Duel.isSeal(x, y, state.turn)) {
-                        coordinate += ", sigillo da spezzare";
+                    if (state.isGoal(x, y, state.turn)) {
+                        coordinate += state.hasFixedSeals() ? ", sigillo da spezzare" : ", riga di arrivo";
                     }
                     if (steps.contains(new Duel.Move(Duel.Kind.STEP, x, y))) {
                         coordinate += ", mossa disponibile";
@@ -193,14 +193,15 @@ final class ArenaView extends FrameLayout {
         }
 
         float gap = cell * 0.082f;
+        boolean fixedSeals = state.hasFixedSeals();
         for (int y = 0; y < Duel.SIZE; y++) {
             for (int x = 0; x < Duel.SIZE; x++) {
                 float left = inset + x * cell;
                 float top = inset + y * cell;
-                int seal = Duel.isSeal(x, y, 0) ? 0 : Duel.isSeal(x, y, 1) ? 1 : -1;
+                int goalOwner = state.isGoal(x, y, 0) ? 0 : state.isGoal(x, y, 1) ? 1 : -1;
                 int color = (x + y) % 2 == 0 ? 0xff30283e : 0xff2b2538;
-                if (seal >= 0) {
-                    color = seal == 0 ? 0xff4e3a2f : 0xff28443f;
+                if (goalOwner >= 0) {
+                    color = goalOwner == 0 ? 0xff4e3a2f : 0xff28443f;
                 }
                 if (lastMove != null && lastMove.kind == Duel.Kind.STEP && lastMove.x == x && lastMove.y == y) {
                     color = (1 - state.turn) == 0 ? 0xff634a3a : 0xff355952;
@@ -208,9 +209,9 @@ final class ArenaView extends FrameLayout {
                 paint.setColor(color);
                 canvas.drawRoundRect(left + gap, top + gap, left + cell - gap, top + cell - gap,
                         cell * 0.1f, cell * 0.1f, paint);
-                if (seal >= 0) {
+                if (fixedSeals && goalOwner >= 0) {
                     jewel(canvas, left + cell / 2, top + cell / 2, cell * 0.245f,
-                            Palette.color(seal), seal == 0);
+                            Palette.color(goalOwner), goalOwner == 0);
                 }
             }
         }
